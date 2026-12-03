@@ -1,4 +1,4 @@
-# Fly.io config for the Bear backend. Not deployed yet; see docs/DEPLOY.md.
+# Fly.io config for the Bear backend; see docs/DEPLOY.md.
 # Secrets (TOOL_SECRET, INIT_WEBHOOK_SECRET, ADMIN_PASSWORD, DATABASE_URL) are set
 # with `fly secrets set`, never here.
 
@@ -21,6 +21,12 @@ kill_timeout = "10s"
   FORWARDED_ALLOW_IPS = "*"
   SHOP_ID = "vice-city-auto"
   TOOL_DEADLINE_MS = "4000"
+
+# Deployed shop files (real numbers and addresses) live on this volume at /data/shops, never in git.
+# A volume attaches to one machine, so this app stays on a single machine (docs/DEPLOY.md, "Real shop files").
+[mounts]
+  source = "bear_data"
+  destination = "/data"
 
 [http_service]
   internal_port = 8080

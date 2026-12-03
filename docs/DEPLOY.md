@@ -98,6 +98,6 @@ curl http://localhost:8080/ready
 
 ### Real shop files
 Real shop YAML (real names and numbers) must never go into this repo. The image ships only the demo shop, whose numbers are fictional. **The demo launch needs this step too:** the init webhook finds the shop by the dialed number, so copy `shops/vice-city-auto.yaml` and set `twilio_number` to your real Twilio number, `transfer_number` to the owner's cell, `voices` to your ElevenLabs voice ids, and `alerts.email` to the staff inbox. For any deployed shop file:
-1. `fly volumes create bear_data --region iad --size 1`, and add `[mounts] source = "bear_data"` / `destination = "/data"` to `fly.toml`.
+1. `fly volumes create bear_data --region iad --size 1`, then `fly deploy`. `fly.toml` already mounts `bear_data` at `/data`.
 2. Copy the shop file in with `fly ssh sftp shell` (`put shop.yaml /data/shops/<shop_id>.yaml`).
 3. `fly secrets set SHOPS_DIR=/data/shops SHOP_ID=<shop_id>`. This restarts the app, which validates every file at startup.
