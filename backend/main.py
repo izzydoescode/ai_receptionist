@@ -62,6 +62,7 @@ from bear.validation import (
 )
 from bear.webhook_signature import SignatureError, verify_signature
 
+ADMIN_BOARD_REFRESH_SECONDS = 15  # slow enough to read the board, fast enough to see a call land
 POST_CALL_MAX_BYTES = 2 * 1024 * 1024  # transcription events only; leave "Send audio data" off
 DEFAULT_SHOPS_DIR = Path(__file__).resolve().parent.parent / "shops"
 
@@ -995,7 +996,7 @@ def create_app() -> FastAPI:
             else f'<p><a href="/admin/ros?shop={html.escape(shop, quote=True)}">Manage repair orders</a></p>'
         )
 
-        return f"""<html><head><meta http-equiv="refresh" content="3"><title>{html.escape(str(board_name), quote=True)} board</title>
+        return f"""<html><head><meta http-equiv="refresh" content="{ADMIN_BOARD_REFRESH_SECONDS}"><title>{html.escape(str(board_name), quote=True)} board</title>
     <style>body{{font-family:system-ui;margin:24px}}table{{border-collapse:collapse;margin-bottom:24px}}
     td,th{{border:1px solid #ccc;padding:6px 10px}}th{{background:#222;color:#fff}}
     th.standout{{background:#4a3b14}}td.urgency-high{{background:#f6c1c1;font-weight:700}}td.callback-other{{background:#ffe08a;font-weight:700}}</style></head><body>
