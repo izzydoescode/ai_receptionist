@@ -30,6 +30,8 @@ EMAIL_HEADER = "STAFF ALERT (email queued)"
 MODES = frozenset({"log", "off", "email"})
 KINDS = frozenset({"booking", "message", "tow"})
 RESEND_URL = "https://api.resend.com/emails"
+# Resend rejects requests with Python's default urllib User-Agent (HTTP 403, error 1010), so name ourselves.
+RESEND_USER_AGENT = "bear-receptionist/1.0"
 EMAIL_TIMEOUT_SECONDS = 10
 
 alerts_logger = logging.getLogger("bear.alerts")
@@ -100,7 +102,11 @@ def resend_sender(api_key: str, from_address: str) -> Callable[[list[str], str, 
             RESEND_URL,
             data=body,
             method="POST",
-            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+                "User-Agent": RESEND_USER_AGENT,
+            },
         )
         try:
             with urllib.request.urlopen(request, timeout=EMAIL_TIMEOUT_SECONDS) as response:

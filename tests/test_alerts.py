@@ -331,6 +331,8 @@ def test_resend_sender_posts_json_with_a_bearer_key(monkeypatch):
     alerts.resend_sender("re_dummy_key", "Bear <alerts@shop.example>")(STAFF, "Subject", "Body")
     assert seen["url"] == "https://api.resend.com/emails"
     assert seen["headers"]["Authorization"] == "Bearer re_dummy_key"
+    # Resend answers 403 (error 1010) to urllib's default User-Agent, so the sender must set its own.
+    assert seen["headers"]["User-agent"] == "bear-receptionist/1.0"
     assert seen["body"] == {"from": "Bear <alerts@shop.example>", "to": STAFF, "subject": "Subject", "text": "Body"}
     assert seen["timeout"] == alerts.EMAIL_TIMEOUT_SECONDS
 
