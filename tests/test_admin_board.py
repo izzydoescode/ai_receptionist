@@ -183,3 +183,10 @@ def test_call_summaries_are_escaped_and_isolated_by_shop(make_client):
     assert html.escape(summary, quote=True) in body
     assert summary not in body
     assert "conv_demo0001" not in client.get("/admin", auth=ADMIN_AUTH).text
+
+
+def test_board_refreshes_itself_every_fifteen_seconds(make_client):
+    client = make_client(_seed=False)
+    response = client.get("/admin", auth=ADMIN_AUTH)
+    assert response.status_code == 200
+    assert re.findall(r'<meta http-equiv="refresh" content="(\d+)">', response.text) == ["15"]
