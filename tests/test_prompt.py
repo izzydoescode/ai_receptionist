@@ -171,3 +171,33 @@ def test_creole_callback_is_not_promised_when_unstaffed():
 
 def test_creole_callback_is_promised_when_staffed():
     assert CREOLE_CALLBACK_PROMISE in rendered_prompt(ALL_OFF, ["en", "ht"])
+
+
+def test_prompt_offers_a_real_person_when_asked_about_ai():
+    text = PROMPT.lower()
+    assert "offer them a real person in the same breath" in text
+    assert "a transfer if the shop is open, or a message for staff if it's closed" in text
+    assert "lead with that offer" in text
+    assert "takes you up on your offer of a real person" in text
+
+
+def test_prompt_handles_rude_callers_without_scolding_and_never_jokes_on_safety_calls():
+    text = PROMPT.lower()
+    assert "don't scold" in text
+    assert "quip back lightly, and keep helping" in text
+    assert "no jokes at all on a safety problem" in text
+    assert "never make up a fact, a price, or a promise for the sake of a joke" in text
+
+
+def test_prompt_never_reasks_for_information_and_never_wraps_up_early():
+    text = PROMPT.lower()
+    assert "never ask for it again" in text
+    assert "keep all five" in text
+    assert "never wrap up early" in text
+    assert "one short, warm goodbye" in text
+
+
+def test_prompt_drops_filler_words_for_safety_calls_and_read_backs():
+    text = PROMPT.lower()
+    assert "drop all of that when it's a safety or tow call" in text
+    assert "don't translate english filler words" in text

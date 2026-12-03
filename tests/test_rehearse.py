@@ -81,7 +81,7 @@ def test_payload_is_a_tool_test_with_the_shop_variables():
 def test_dry_run_needs_no_key_and_sends_nothing():
     lines = []
     assert rehearse.main(["--dry-run"], environ={}, out=lines.append) == 0
-    assert lines[-1].startswith("dry run: 8 cases valid, 3 runs each")
+    assert lines[-1].startswith("dry run: 9 cases valid, 3 runs each")
     assert json.loads(lines[0])["type"] == "tool"
 
 
