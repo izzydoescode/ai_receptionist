@@ -180,3 +180,19 @@ def test_any_missing_table_requires_migration(tmp_path, monkeypatch, table):
         assert url not in str(error.value)
     finally:
         engine.dispose()
+
+
+def test_postgres_engine_disables_prepared_statements_for_pooled_connections(monkeypatch):
+    import bear.db
+
+    captured_engine_options = {}
+
+    def fake_create_engine(url, **engine_options):
+        captured_engine_options.update(engine_options, url=url)
+
+    monkeypatch.setattr(bear.db, "create_engine", fake_create_engine)
+    bear.db.make_engine("postgresql://bear:placeholder@db.example.test/bear")
+
+    assert captured_engine_options["url"].startswith("postgresql+psycopg://")
+    assert captured_engine_options["pool_pre_ping"] is True
+    assert captured_engine_options["connect_args"] == {"prepare_threshold": None}
