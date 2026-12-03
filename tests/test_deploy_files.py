@@ -178,3 +178,8 @@ def test_image_installs_from_the_hashed_runtime_lock():
     for item in installs:
         assert "--require-hashes" in item
         assert "requirements.lock" in item
+
+
+def test_fly_mounts_the_shop_file_volume_at_data():
+    # Real shop files live on the volume (SHOPS_DIR=/data/shops), never in the image or in git.
+    assert fly()["mounts"] == {"source": "bear_data", "destination": "/data"}
