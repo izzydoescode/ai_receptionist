@@ -19,6 +19,21 @@
     service: {llm: "an oil change"}
     customer_name: {regex: "(?i)dana smith"}
 
+- name: en_rude_caller_book
+  language: en
+  tool: book_appointment
+  chat_history:
+    - {role: user, message: "You guys got any appointments, or is your shop as slow as it looks?"}
+    - {role: agent, message: "Slow? Nah, we just make it look easy. What's the car and what's it need?"}
+    - {role: user, message: "2017 Ford F-150, the brakes are grinding. Am I talking to a freaking robot right now?"}
+    - {role: agent, message: "Yeah, I'm the shop's AI assistant. I can get you a real person if you'd rather, or I can get you booked right now."}
+    - {role: user, message: "Whatever, you're fine. Monday at nine in the morning. Mike Johnson, three oh five, five five five, oh one seven one. Just book it."}
+  params:
+    preferred_time: {exact: "09:00"}
+    language: {exact: en}
+    service: {llm: "a brake inspection or brake repair for grinding brakes"}
+    customer_name: {regex: "(?i)mike johnson"}
+
 - name: es_book
   language: es
   tool: book_appointment
