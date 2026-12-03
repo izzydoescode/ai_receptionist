@@ -59,7 +59,7 @@ curl http://localhost:8080/ready
 ## Fly.io + Neon setup (when ready; not done yet)
 ### Neon
 1. Sign up at https://neon.com (free plan), create a project in **AWS US East (N. Virginia)**, close to Fly's `iad`, and name the database `bear`.
-2. Under Connect, copy the **direct** (non-pooled) connection string. One small machine doesn't need the pooler, and the direct string avoids PgBouncer quirks with psycopg prepared statements. It looks like `postgresql://<user>:<password>@<endpoint>.us-east-1.aws.neon.tech/bear?sslmode=require&channel_binding=require`.
+2. Under Connect, copy the **direct** (non-pooled) connection string. One small machine doesn't need the pooler. The pooled string also works, because the engine turns off psycopg's server-side prepared statements (`prepare_threshold=None`), but run `alembic upgrade head` against the direct one. It looks like `postgresql://<user>:<password>@<endpoint>.us-east-1.aws.neon.tech/bear?sslmode=require&channel_binding=require`.
 3. **Neon cold start:** after 5 idle minutes the compute sleeps, and the next query takes a few hundred ms longer. The app already reconnects (`pool_pre_ping`). Fly's check probes `/health`, which doesn't touch the database, so those checks don't keep Neon awake. That's accepted for now. External uptime monitors can hit `/ready`, which runs `SELECT 1` and returns 503 if the database is down; don't point Fly's check at `/ready`, or a sleeping Neon would mark the machine unhealthy. If first calls of the day feel slow, a scheduled ping would be a follow-up.
 
 ### Fly

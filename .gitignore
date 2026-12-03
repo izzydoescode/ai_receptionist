@@ -29,3 +29,5 @@ venv/
 .coverage.*
 htmlcov/
 coverage.xml
+.neon
+node_modules/

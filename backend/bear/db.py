@@ -155,7 +155,9 @@ def make_engine(url, timeout_seconds=4):
             connection.exec_driver_sql(f"BEGIN {mode}")
 
         return engine
-    return create_engine(url, pool_pre_ping=True)
+    # prepare_threshold=None turns off psycopg's server-side prepared statements, so the same engine works
+    # through a transaction-mode pooler (Neon's pooled DATABASE_URL, PgBouncer) as well as a direct connection.
+    return create_engine(url, pool_pre_ping=True, connect_args={"prepare_threshold": None})
 
 
 def create_schema(engine):
