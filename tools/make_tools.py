@@ -38,9 +38,11 @@ def B(d):
 # Filled by ElevenLabs from the shop_id dynamic variable the init webhook returns (Task 8).
 # A property with dynamic_variable and no description is never shown to the LLM.
 SHOP_ID = {"type": "string", "dynamic_variable": "shop_id"}
-# Filled from the conversation_id dynamic variable so staff can find an unknown-number
-# message in the ElevenLabs dashboard without storing the dialed number.
-CONVERSATION_ID = {"type": "string", "dynamic_variable": "conversation_id"}
+# Filled from ElevenLabs' own system__conversation_id variable so staff can find an
+# unknown-number message in the ElevenLabs dashboard without storing the dialed number.
+# It must be a system variable or one the init webhook returns: ElevenLabs ends the call
+# at the first ring if a tool names a dynamic variable that nothing supplies.
+CONVERSATION_ID = {"type": "string", "dynamic_variable": "system__conversation_id"}
 # The number the caller is dialing from (blank on web test calls). The backend uses it as the
 # phone factor for repair-status checks only when the caller didn't read out a number.
 CALLER_PHONE = {"type": "string", "dynamic_variable": "system__caller_id"}

@@ -49,7 +49,7 @@
         },
         "conversation_id": {
           "type": "string",
-          "dynamic_variable": "conversation_id"
+          "dynamic_variable": "system__conversation_id"
         }
       },
       "required": [
