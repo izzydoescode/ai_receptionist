@@ -1,42 +1,60 @@
 # Bear: a multilingual AI phone receptionist for auto repair & body shops
-Hackathon starter kit · Miami AI Hackathon (Mel × ElevenLabs) · Sat Nov 14, 2026 · Miami Dade College Wolfson, 300 NE 2nd Ave, Bldg 2, 1st floor
 
 **The problem:** shop owners miss calls with their hands in an engine. Each missed call is a lost job, and half the calls that do get answered are just "is my car ready?"
-**What Bear does:** answers 24/7 in English, Spanish, and French (with a Kreyòl fallback, see below). It books drop-offs, checks repair status, logs tows, and takes messages, and it warm-transfers to the owner when needed.
+**What Bear does:** answers 24/7 in English, Spanish, and French (with a Kreyòl fallback, see below). It books drop-offs, checks repair status and done-by times, logs tows, and takes messages, and it warm-transfers to the owner when needed.
 
-## ⚠️ Hackathon rules that matter (from the Luma page)
-- **Everything you build during the event has to be done in Mel** ("The Agentic Terminal"). Mel and agentic execution are **30%** of the score. Existing projects are allowed, but anything you develop during the hackathon must go through Mel, and you submit Mel session history or screenshots. Treat this kit as your pre-existing starting point, say so in your submission, and make every change today in Mel.
-- **Deadline conflict:** Luma says **6:00 PM ET**, but globalaihackathon.com says 8:00 PM ET. **Plan for 6:00 PM.** Demos run 6:00-7:30 PM, winners at 7:30 PM.
-- **To submit, you need:** a working prototype, a GitHub repo link, Mel history/screenshots, a description of the problem and how you used Mel, and a live demo or recording. Submit at https://www.globalaihackathon.com/submissions
-- **Credits:** one month of ElevenLabs Creator (131k credits) plus Mel Builder credits for participants. The "Best Use of ElevenLabs" prize is 3 months of Scale.
+## Status
+- **Live since December 4, 2026** on a real phone number, for the made-up demo shop **Vice City Auto**. The backend runs on Fly.io with a Neon Postgres database, the voice agent runs on ElevenLabs, and the number is a Twilio number imported into ElevenLabs.
+- Bear started as a starter kit for the Miami AI Hackathon (November 14, 2026). `docs/PLAN.md` has the roadmap and the decision behind each task since then.
+- Not built yet: text confirmations and owner SMS alerts (they wait on business-texting approval), a native Kreyòl voice, and onboarding for a real shop. The open decisions are listed at the end of `docs/PLAN.md`.
+- Ground rule: no real shop names, phone numbers, addresses or emails in git. Real shop files live only on the deployed volume.
+
+## What a caller can do
+- **Book a drop-off** in an open slot from the shop's hours and bays.
+- **Check a repair** by last name plus the phone on the ticket (caller ID counts) or the repair order number. Bear reads the status and the done-by time staff entered, and never guesses when the estimate has passed.
+- **Request a tow.** Safety and 911 advice come first; the request goes to staff, with no automatic dispatch.
+- **Leave a message**, with urgency and the language to call back in.
+- **Reach a person.** During open hours Bear warm-transfers to the shop's transfer number.
+
+Staff get an email for every booking, message and tow, see everything on `/admin`, and manage repair orders at `/admin/ros`.
 
 ## Architecture
 ```
 Caller ──PSTN──> Twilio number ──(ElevenLabs native Twilio integration)──> ElevenLabs Agent "Bear"
-                                                     │  STT → LLM → TTS, language_detection, transfer_to_number
-                                                     │  webhook tools (HTTPS POST JSON)
-                                                     ▼
-                                   ngrok ──> FastAPI backend (backend/main.py)
-                                              /tools/book_appointment  /tools/check_repair_status
-                                              /tools/request_tow       /tools/take_message
-                                              /admin  (live board, auto-refresh, for the demo screen)
-                                              SQLAlchemy → SQLite locally / Postgres in production
+                                                    │  STT → LLM → TTS
+                                                    │  system tools: language_detection, end_call, transfer_to_number (warm)
+                                                    │
+        call start:  POST /elevenlabs/init ─────────┤  finds the shop by the dialed number; returns 12 dynamic
+                                                    │  variables plus the greeting, language and voice
+        during call: POST /tools/<name> ────────────┤  book_appointment, check_repair_status, request_tow, take_message
+        after call:  POST /elevenlabs/post-call ────┤  HMAC-signed call summary
+                                                    ▼
+                                  FastAPI backend on Fly.io (backend/main.py, create_app() factory)
+                                    /admin and /admin/ros   staff board and repair orders (HTTP Basic + CSRF)
+                                    staff alert emails      Resend, sent in the background
+                                    SQLAlchemy              Postgres (Neon) in production, SQLite locally
+                                    shop config             shops/*.yaml; real shop files on the Fly volume
 ```
-- **Phone options:** (a) **Twilio number imported into ElevenLabs.** The import auto-configures the number, and warm transfer works. This is the recommended path, about $1-2/mo for the number plus usage. (b) An ElevenLabs-native or SIP number if your account offers one. (c) No phone at all: use the agent's web test call or widget. **Keep (c) ready as a backup** in case venue Wi-Fi or Twilio trial limits cause problems.
-- **Twilio trial caveat:** trial accounts play a trial message and can usually only call verified numbers. Upgrade with about $20, or demo inbound from your verified cell.
+- **Multi-shop.** One agent serves every shop. The call-start webhook picks the shop from the dialed number, and each tool call carries `shop_id` from a dynamic variable the LLM never sees. A number no shop owns maps to `unknown`, which can only take messages.
+- **The agent prompt holds no shop facts.** Name, hours, services, features and callback languages all arrive as dynamic variables (`agent/system_prompt.md`), so one prompt works for every shop.
+- **Tool replies are read aloud.** Business errors, bad input and timeouts come back as HTTP 200 with a speakable message; only auth and transport problems use 4xx.
+- **Privacy in logs.** No names, free text, bodies or secrets; phones are masked to the last 4 digits. Caller details go only into the delivered alert email.
 
-## Build plan (6 hours, roughly 12:00-6:00)
-| Time | Task |
-|---|---|
-| 12:00-12:30 | Check in, claim ElevenLabs Creator and Mel credits. Create the GitHub repo and push this kit **through Mel** so your first commit shows up in Mel history |
-| 12:30-1:15 | Backend: see **Run the backend locally** below (`uvicorn --factory main:create_app`, with `TOOL_SECRET` and `ADMIN_PASSWORD` set). Then run `ngrok http 8000` and `PUBLIC_BASE_URL=https://<id>.ngrok-free.app python tools/make_tools.py` (see `tools/README.md`). Check `curl https://<id>.ngrok-free.app/health` |
-| 1:15-2:15 | ElevenLabs: create the agent (Blank) and paste `agent/system_prompt.md`. Add the first message, add the es and fr languages with their first messages, and turn on the language_detection and end_call tools. Add the 4 webhook tools from `tools/*.json` (or `ELEVENLABS_API_KEY=... python tools/create_tools_via_api.py`). Set the timezone to America/New_York. Use **Test AI agent** in the browser |
-| 2:15-3:00 | Voices: audition library voices or use Voice Design (`agent/agent_config_notes.md`). Assign the EN gruff voice and the es/fr voices |
-| 3:00-3:30 | Lunch (Gratitude Luncheon). Network, and ask the ElevenLabs folks about Kreyòl |
-| 3:30-4:15 | Phone: Twilio > buy a 305/954 number > ElevenLabs Agents > Phone Numbers > Import (SID + token, or an API key SK…/secret) > assign Bear. Add transfer_to_number (warm) to your cell. Call it |
-| 4:15-5:15 | Polish: test all 6 flows in EN and ES plus the Kreyòl fallback. Tighten the prompt and fix tool params. Optional stretch: Kreyòl greeting audio (below) |
-| 5:15-5:45 | Record a 2-min backup video of a call with the /admin board on screen. Write the submission blurb, export Mel screenshots |
-| 5:45-6:00 | **Submit.** Rehearse the pitch |
+## Go live
+The backend refuses to start without real secrets (32+ characters, all different) unless `BEAR_ENV=dev`. Nothing in these steps belongs in git.
+
+1. **Deploy the backend** to Fly.io with a Neon database: `docs/DEPLOY.md`.
+2. **Write the shop file** and upload it to the Fly volume (`SHOPS_DIR=/data/shops`): `docs/SHOPS.md`. It holds the Twilio number, the transfer number, the three voice IDs and the alert inboxes.
+3. **Create the ElevenLabs agent:** paste the prompt from `agent/system_prompt.md`, add Spanish and French with their greetings and voices, and add the 12 dynamic-variable placeholders. Settings and voice notes are in `agent/agent_config_notes.md`.
+4. **Wire the webhooks:** the call-start webhook (`docs/ELEVENLABS_INIT.md`) and the post-call webhook (`docs/ELEVENLABS_POST_CALL.md`).
+5. **Create the four tools** and attach them to the agent: `tools/README.md`. Then **Publish** the agent; edits stay in a draft until you do.
+6. **Import the Twilio number** into ElevenLabs and assign the agent.
+7. **Rehearse.** `python tools/rehearse.py --dry-run` shows the nine scripted callers; a real run (needs `ELEVENLABS_API_KEY` and `ELEVENLABS_AGENT_ID`, and uses ElevenLabs credits) checks that the live agent calls the right tool with the right details. Then work through the calls in `docs/PHONE_TEST_CHECKLIST.md` on a real phone.
+
+### If a call drops before the greeting
+Open the failed conversation in ElevenLabs and read its termination reason first. The two causes seen at go-live:
+- **"Missing required dynamic variables in tools".** A tool or the prompt names a variable that nothing supplies. Every variable must be an ElevenLabs `system__` variable or one of the 12 the call-start webhook returns; `tests/test_tool_scripts.py` checks this for the tools. The same error appears when the call-start webhook fails, because then no shop variables arrive at all.
+- **The call-start webhook returns 401.** The secret stored in ElevenLabs doesn't match `INIT_WEBHOOK_SECRET`. The backend log shows it as `"path":"/elevenlabs/init","status":401`.
 
 ## Haitian Creole: the honest answer
 - **ElevenLabs Agents doesn't support Haitian Creole right now** (checked Nov 14, 2026). Agents can use every language their TTS model supports, and new agents default to Eleven v4 Turbo. The Eleven v4 list (90+ languages), the v3 list, and the Scribe speech-to-text list all include French and Spanish but **not Haitian Creole**.
@@ -44,33 +62,29 @@ Caller ──PSTN──> Twilio number ──(ElevenLabs native Twilio integrati
   - https://elevenlabs.io/docs/overview/capabilities/text-to-speech/eleven-v4
   - https://elevenlabs.io/docs/help-center/other/what-languages-do-you-support
   - https://elevenlabs.io/docs/overview/capabilities/speech-to-text (Supported languages section)
-- **Fallback for the hackathon (what this kit does):** if a caller speaks Kreyòl, Bear switches to **French**, which ElevenLabs supports and many Haitian callers understand. It opens with one short Kreyòl line, then offers French, English, or Spanish, or takes a message flagged `callback_language: "ht"` so a Kreyòl-speaking person calls back. Pitch this as "French now, native Kreyòl on the roadmap."
-- **Stretch: real Kreyòl audio.** Google Cloud Text-to-Speech lists **Haitian Creole (Haiti), ht-HT**: https://docs.cloud.google.com/text-to-speech/docs/list-voices-and-types. Meta's open model **facebook/mms-tts-hat** also works: https://huggingface.co/facebook/mms-tts-hat. You can generate a Kreyòl greeting or IVR prompt ("Peze 3 pou Kreyòl") as audio and play it in a Twilio IVR in front of the agent.
-- **Roadmap: a full Kreyòl voice agent** would be a custom pipeline. Twilio Media Streams feeds a Kreyòl-capable STT (AssemblyAI advertises Haitian Creole: https://www.assemblyai.com/languages/haitian-creole; I haven't tested it), then an LLM, then Google ht-HT TTS. That's too much to build in a single afternoon.
-- Quick experiment: ElevenLabs TTS reading Kreyòl text with a French voice might sound passable, since Kreyòl spelling is phonetic, but it isn't supported. Test it before showing it to anyone.
-- Note: the Language doc says a language picked in the widget stays fixed for the call, while the language_detection tool switches languages based on what the caller says. Test switching on a real phone call.
+- **What Bear does today:** if a caller speaks Kreyòl, Bear switches to **French**, which ElevenLabs supports and many Haitian callers understand. It opens with one short Kreyòl line, then offers French, English, or Spanish, or takes a message flagged `callback_language: "ht"`. It promises a Kreyòl callback only when the shop lists `ht` in `callback_languages`.
+- **Possible next step: real Kreyòl audio.** Google Cloud Text-to-Speech lists **Haitian Creole (Haiti), ht-HT**: https://docs.cloud.google.com/text-to-speech/docs/list-voices-and-types. Meta's open model **facebook/mms-tts-hat** also works: https://huggingface.co/facebook/mms-tts-hat. Either could generate a Kreyòl greeting or IVR prompt ("Peze 3 pou Kreyòl") to play in a Twilio IVR in front of the agent.
+- **Roadmap: a full Kreyòl voice agent** would be a custom pipeline. Twilio Media Streams feeds a Kreyòl-capable STT (AssemblyAI advertises Haitian Creole: https://www.assemblyai.com/languages/haitian-creole; untested here), then an LLM, then Google ht-HT TTS.
+- Every Spanish, French and Kreyòl line Bear speaks is listed in `docs/TRANSLATION_REVIEW.md` for native-speaker sign-off.
 
-## Demo script (90 seconds, live call on speaker plus /admin on the projector)
-1. **Status (EN):** "Hey, it's Carlos Rivera, is my Malibu ready? The number on the ticket is 305-555-0101." Bear verifies last name + phone (or repair order 1001) and says it's waiting on the wheel bearing, ready tomorrow by 3, around $480. Last name alone is not enough; Bear will ask for the phone or the repair order number, and can tell the caller it's at the top of the written estimate or on the deposit receipt.
-2. **Booking (ES):** "Hola, necesito cambiar los frenos de mi Altima el lunes a las nueve." Bear switches to Spanish and books it. **The row appears on /admin live.**
+## Demo script (90 seconds, live call on speaker plus /admin on screen)
+1. **Status (EN):** "Hey, it's Carlos Rivera, is my Malibu ready? The number on the ticket is 305-555-0101." Bear verifies last name + phone (or repair order 1001) and gives the status and the done-by time. Last name alone is not enough; Bear will ask for the phone or the repair order number, and can tell the caller it's at the top of the written estimate or on the deposit receipt.
+2. **Booking (ES):** "Hola, necesito cambiar los frenos de mi Altima el lunes a las nueve." Bear switches to Spanish and books it. **The row appears on /admin live**, and the alert email arrives.
 3. **Tow:** "My car's smoking on I-95 near exit 12." Bear asks about safety first and gives the 911 advice, then logs the tow, which shows up on /admin.
-4. **Kreyòl:** "Bonjou, mwen bezwen yon estimasyon pou pòt machin mwen." Bear switches to French and takes a message flagged for a Kreyòl callback. Say: "Native Creole is next, and here's the plan."
-5. **Transfer:** "Let me talk to the owner." Bear does a warm transfer to your phone, which rings in your pocket. Big finish.
+4. **Kreyòl:** "Bonjou, mwen bezwen yon estimasyon pou pòt machin mwen." Bear switches to French and takes a message flagged for a Kreyòl callback.
+5. **Transfer:** "Let me talk to the owner." During open hours Bear does a warm transfer to the shop's transfer number.
 
 Reset between runs (only when `BEAR_ENV=dev`): `curl -u "admin:$ADMIN_PASSWORD" -X POST localhost:8000/admin/reset`
 
 ## Files
-- `backend/main.py`, `backend/requirements.txt`, `backend/requirements-dev.txt`: FastAPI tool server (`create_app()` factory) with SQLAlchemy persistence (`backend/bear/`) and Alembic migrations
-- `tests/`: pytest suite (auth, admin escaping, repair-status verification, tool behaviour, tool scripts)
-- `.env.example`: every environment variable with placeholder values
-- `shops/*.yaml`: one config file per shop (hours, holidays, bays, numbers, languages, voices, greetings). See `docs/SHOPS.md`; `vice-city-auto.yaml` is the made-up demo shop
-- `tools/*.json`: ElevenLabs webhook tool configs. `make_tools.py` regenerates them from `PUBLIC_BASE_URL`, and `create_tools_via_api.py` is an optional API upload that adds the tool secret's id. Setup steps: `tools/README.md`
-- `agent/system_prompt.md`: persona, language rules, the 6 call flows, guardrails, and first messages in EN/ES/FR/HT
-- `agent/agent_config_notes.md`: settings, voice picking, Voice Design prompts, transfer rule
-
-## To Do
-ElevenLabs account and API key (claim the hackathon credits) · Mel account (required for judging) · Twilio account, number purchase, and SID/token or API key · ngrok account and authtoken (`ngrok config add-authtoken …`) · a GitHub repo · your cell number for transfers · the shop owner's OK before using any real shop name or data · a native Kreyòl speaker to proofread the HT lines.
-Backend security is **required**, not optional: the backend refuses to start without a `TOOL_SECRET` of 32+ characters (unless `BEAR_ENV=dev`), and each ElevenLabs webhook tool must send it as an `X-Tool-Secret` **Secret** header.
+- `backend/main.py`: the FastAPI app (`create_app()` factory), its middleware and routes. `backend/bear/` holds the modules: shop config, store, call-start and post-call webhooks, admin, alerts, spoken ETAs and input validation. `backend/migrations/` is Alembic.
+- `backend/requirements*.txt` and `*.lock`: dependencies and their hashed lockfiles. `Dockerfile` and `fly.toml` build and run the deployed app.
+- `shops/*.yaml`: one config file per shop (hours, holidays, bays, numbers, languages, voices, greetings, features, alerts). See `docs/SHOPS.md`; `vice-city-auto.yaml` is the made-up demo shop.
+- `agent/system_prompt.md`: persona, language rules, the call flows, guardrails, and the first messages. `agent/agent_config_notes.md`: settings, voice picking, Voice Design prompts, the transfer rule.
+- `tools/*.json`: ElevenLabs webhook tool configs. `make_tools.py` regenerates them from `PUBLIC_BASE_URL`, `create_tools_via_api.py` uploads them and fills in the tool secret's id, and `rehearse.py` runs the scripted callers in `rehearsal_cases.yaml` against the live agent. Setup steps: `tools/README.md`.
+- `docs/`: `DEPLOY.md` (Fly.io + Neon, every environment variable), `SHOPS.md`, `ELEVENLABS_INIT.md`, `ELEVENLABS_POST_CALL.md`, `PERSISTENCE.md`, `PHONE_TEST_CHECKLIST.md`, `TRANSLATION_REVIEW.md` and `PLAN.md`.
+- `tests/`: the pytest suite, including scripted call flows in `tests/scenarios/*.yaml`.
+- `.env.example`: environment variables with placeholder values.
 
 ## Run the backend locally
 Requires Python 3.11+ (tested on 3.13).
@@ -122,7 +136,7 @@ Endpoints: `GET /health` (public, returns only `ok` and `time`), `POST /tools/{b
 ### Postgres
 Set `DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:5432/DATABASE` in your environment, then run `alembic upgrade head` from `backend/` before starting the app. `postgres://` and `postgresql://` URLs are also normalized to psycopg. For TLS, append `?sslmode=require`. Keep real credentials out of source control and logs.
 
-Neon (planned production DB): paste Neon's connection string as-is, e.g. `DATABASE_URL=postgresql://USER:PASSWORD@ep-example-123456.us-east-2.aws.neon.tech/vicecity?sslmode=require`. The engine uses `pool_pre_ping`, so connections dropped while Neon's compute is suspended are replaced. On Fly.io the URL belongs in a Fly secret, not in `fly.toml`, and `alembic upgrade head` should run as the release command. Neither is set up yet. SQLite on Fly is not durable without a volume, so use it only locally.
+Neon (the production DB): paste Neon's connection string as-is, e.g. `DATABASE_URL=postgresql://USER:PASSWORD@ep-example-123456.us-east-2.aws.neon.tech/vicecity?sslmode=require`. The engine uses `pool_pre_ping`, so connections dropped while Neon's compute is suspended are replaced. On Fly.io the URL is a Fly secret, not a value in `fly.toml`, and `alembic upgrade head` runs as the release command on every deploy. Outside `BEAR_ENV=dev` the app refuses a `sqlite:` URL, so use SQLite only locally.
 
 The app requires all six tables at startup and never creates or seeds them automatically. Demo data is optional: `python -m bear.seed --demo --shop vice-city-auto` upserts four repair orders. `/admin?shop=vice-city-auto` selects a shop's newest 50 rows per section. The dev reset clears only the configured shop and reloads its demo orders.
 
