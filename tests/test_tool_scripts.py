@@ -48,7 +48,7 @@ def test_tool_schemas_do_not_expose_shop_id_to_the_llm(generated_tools):
             assert "shop_id" in schema.get("required", [])
             conversation_id = schema["properties"].get("conversation_id")
             if name == "take_message":
-                assert conversation_id == {"type": "string", "dynamic_variable": "conversation_id"}
+                assert conversation_id == {"type": "string", "dynamic_variable": "system__conversation_id"}
                 assert "description" not in conversation_id
                 assert "conversation_id" not in schema.get("required", [])
             else:
@@ -78,6 +78,41 @@ def test_shop_id_is_bound_to_the_dynamic_variable_not_the_llm(generated_tools):
             "check_repair_status": {"shop_id", "caller_phone"},
         }.get(path.stem, {"shop_id"})
         assert all("dynamic_variable" not in spec for name, spec in properties.items() if name not in dynamic)
+
+
+def referenced_dynamic_variables(node):
+    """Every dynamic variable name a tool config asks ElevenLabs to fill in."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key in ("dynamic_variable", "variable_name") and isinstance(value, str):
+                yield value
+            else:
+                yield from referenced_dynamic_variables(value)
+    elif isinstance(node, list):
+        for item in node:
+            yield from referenced_dynamic_variables(item)
+
+
+@pytest.mark.parametrize("directory", ["generated", "committed", "fixtures"])
+def test_tools_only_reference_dynamic_variables_that_exist(generated_tools, directory):
+    # ElevenLabs refuses to start a call ("Missing required dynamic variables in tools") when a
+    # tool names a variable that is neither one of its own system__ variables nor returned by
+    # the init webhook. A bare "conversation_id" did exactly that on the first live calls.
+    from bear.initiation import DynamicVariables
+
+    supplied_by_init_webhook = set(DynamicVariables.model_fields)
+    tool_directory = {
+        "generated": generated_tools,
+        "committed": TOOLS_SRC,
+        "fixtures": Path(__file__).resolve().parent / "fixtures/tools",
+    }[directory]
+    paths = sorted(tool_directory.glob("*.json"))
+    assert len(paths) == 4
+    for path in paths:
+        for variable_name in referenced_dynamic_variables(json.loads(path.read_text())):
+            assert variable_name.startswith("system__") or variable_name in supplied_by_init_webhook, (
+                f"{path.name} references {variable_name!r}, which nothing supplies"
+            )
 
 
 def test_generator_defaults_to_placeholder_base_url(tmp_path):

@@ -38,7 +38,7 @@ The language used is the first one in the shop's `languages` list. `bear.initiat
 `callback_text` comes from the shop's `callback_languages` (`docs/SHOPS.md`). It names the languages staff can call back in, and it carries the Kreyòl bridge line: the version that promises a Kreyòl-speaking callback only if `ht` is listed, and otherwise one that just says the shop will call back. Unknown numbers get English only.
 
 **Unknown number.** If no shop owns the dialed number, the response uses `shop_id: "unknown"` and neutral wording (no shop name). The English greeting includes the recording notice, there is no voice override, and `features_text` tells the agent it can only take a message. On those calls:
-- `take_message` files messages under `unknown`, and they show up at `/admin?shop=unknown`. The tool also accepts a `conversation_id` dynamic variable (not filled by the LLM) so staff can find the call in the ElevenLabs dashboard without storing the dialed number.
+- `take_message` files messages under `unknown`, and they show up at `/admin?shop=unknown`. The tool also sends a `conversation_id` field, filled from ElevenLabs' `system__conversation_id` variable (not by the LLM), so staff can find the call in the ElevenLabs dashboard without storing the dialed number.
 - Every other tool returns `unknown_shop` and writes nothing.
 
 **Timing.** ElevenLabs fetches this during the ring, and a failed or slow webhook can keep the call from starting. Our target is under 300 ms. The handler only does an in-memory lookup, and a test keeps 30 in-process calls under 300 ms each.
